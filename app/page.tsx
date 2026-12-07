@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import liff from '@line/liff';
 import { ApiError, request } from '../lib/api';
 import { saveSession } from '../lib/session';
@@ -29,6 +29,23 @@ export default function Home() {
   const [providerActionSelected, setProviderActionSelected] = useState(false);
   const [mockSubmitted, setMockSubmitted] = useState(false);
   const [mockResult, setMockResult] = useState<{ firstName: string; lastName: string; phoneNumber: string; detail: string } | null>(null);
+
+  // Registers with the LINE profile only (name, picture, email come from the verified ID token).
+  async function register(idToken: string, type: AccountType) {
+    setAccountType(type);
+    setState('submitting');
+    setMessage('');
+    try {
+      const response = await request('/auth/line/register', { lineIdToken: idToken, accountType: type });
+      if (response.data?.accessToken) saveSession(response.data);
+      setMessage('ลงทะเบียนสำเร็จ');
+      setState('success');
+      if (liff.isInClient()) setTimeout(() => liff.closeWindow(), 1800);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'ลงทะเบียนไม่สำเร็จ');
+      setState('ready');
+    }
+  }
 
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('preview') === 'roles') {
@@ -78,7 +95,10 @@ export default function Home() {
         if (liff.isInClient()) setTimeout(() => liff.closeWindow(), 1800);
       } catch (error) {
         if (error instanceof ApiError && error.status === 404) {
-          setState('ready');
+          // Not registered yet: register straight away with the LINE profile when the
+          // account type is known (rich menu links), otherwise let the user pick one.
+          if (selectedType === 'CUSTOMER' || selectedType === 'PROVIDER') await register(idToken, selectedType);
+          else setState('ready');
           return;
         }
         setMessage(error instanceof Error ? error.message : 'เข้าสู่ระบบไม่สำเร็จ');
@@ -175,42 +195,14 @@ export default function Home() {
     </section></main>;
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setState('submitting');
-    setMessage('');
-    const data = new FormData(event.currentTarget);
-    try {
-      const response = await request('/auth/line/register', {
-        lineIdToken: token,
-        accountType: accountType ?? 'CUSTOMER',
-        firstName: data.get('firstName'),
-        lastName: data.get('lastName'),
-        phoneNumber: data.get('phoneNumber') || undefined,
-      });
-      if (response.data?.accessToken) saveSession(response.data);
-      setMessage('ลงทะเบียนสำเร็จ');
-      setState('success');
-      if (inside) setTimeout(() => liff.closeWindow(), 1800);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'ลงทะเบียนไม่สำเร็จ');
-      setState('ready');
-    }
-  }
-
   return <main><section className="card"><div className="brand">LINE OA <span>MEMBERSHIP</span></div>
     {state === 'success' ? <><div className="mark">✓</div><h1>{message}</h1><p>{inside ? 'กำลังปิดหน้าต่าง LINE…' : 'ยืนยันตัวตนด้วย LINE สำเร็จ'}</p></> : <>
-      <p className="eyebrow">ยินดีต้อนรับ</p><h1>สมัครสมาชิก</h1><p className="intro">กรอกข้อมูลเพื่อเริ่มใช้งานบริการของเรา</p>
-      {state === 'loading' ? <p>กำลังเชื่อมต่อ LINE…</p> : state === 'error' ? <p className="error" role="alert">{message}</p> : !accountType ? <div className="account-choices"><p>เลือกประเภทการใช้งาน</p><button type="button" onClick={() => { window.location.href = 'https://liff.line.me/' + process.env.NEXT_PUBLIC_LIFF_ID + '/register/customer'; }}>ผู้ใช้บริการ</button><button type="button" className="secondary" onClick={() => { window.location.href = 'https://liff.line.me/' + process.env.NEXT_PUBLIC_LIFF_ID + '/register/provider'; }}>ผู้ให้บริการ</button><p className="privacy">เลือกประเภทเพื่อเปิดแบบฟอร์มที่ตรงกับการใช้งาน</p></div> : <form onSubmit={submit}>
-        <p className="form-kind">{accountType === 'PROVIDER' ? 'แบบฟอร์มผู้ให้บริการ' : 'แบบฟอร์มผู้ใช้บริการ'}</p>
-        <label>ชื่อ<input name="firstName" required maxLength={100} placeholder="ชื่อ" /></label>
-        <label>นามสกุล<input name="lastName" required maxLength={100} placeholder="นามสกุล" /></label>
-        <label>เบอร์โทรศัพท์ <small>(ไม่บังคับ)</small><input name="phoneNumber" type="tel" maxLength={30} placeholder="08x-xxx-xxxx" /></label>
+      <p className="eyebrow">ยินดีต้อนรับ</p><h1>สมัครสมาชิก</h1><p className="intro">สมัครด้วยบัญชี LINE ได้ทันที ไม่ต้องกรอกข้อมูล</p>
+      {state === 'loading' ? <p>กำลังเชื่อมต่อ LINE…</p> : state === 'submitting' ? <p>กำลังลงทะเบียน…</p> : state === 'error' ? <p className="error" role="alert">{message}</p> : <div className="account-choices"><p>เลือกประเภทการใช้งาน</p>
         {message && <p className="error" role="alert">{message}</p>}
-        <button disabled={state === 'submitting'}>{state === 'submitting' ? 'กำลังบันทึก…' : 'ยืนยันการลงทะเบียน'}</button>
-        <button type="button" className="secondary" onClick={() => setAccountType(null)}>กลับไปเลือกประเภท</button>
-        <p className="privacy">ข้อมูลที่ใช้ตอนนี้มีเพียงชื่อ นามสกุล และเบอร์โทรศัพท์ (ไม่บังคับ)</p>
-      </form>}
+        <button type="button" onClick={() => register(token, 'CUSTOMER')}>ผู้ใช้บริการ</button>
+        <button type="button" className="secondary" onClick={() => register(token, 'PROVIDER')}>ผู้ให้บริการ</button>
+        <p className="privacy">ระบบใช้ชื่อ รูปโปรไฟล์ และอีเมล (ถ้ามี) จากบัญชี LINE ของคุณ</p></div>}
     </>}
   </section></main>;
 }
