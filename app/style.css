@@ -252,3 +252,20 @@ button.secondary { background: #e9f5ed; color: #08783a; }
 .applicant-list article { padding: 10px 0; border-bottom: 1px solid #e2eae4; }
 .applicant-list article:last-child { border-bottom: 0; }
 .applicant-list p { margin: 5px 0; font-size: 13px; }
+
+/* Registration forms (app/register/RegisterForm.tsx) */
+.register-form { gap: 20px; }
+.register-form fieldset { display: grid; gap: 15px; margin: 0; padding: 18px 16px; border: 1px solid #e3ebe5; border-radius: 14px; background: #fbfdfc; }
+.register-form legend { padding: 0 6px; color: #06a747; font-size: 14px; font-weight: 800; }
+.section-note { margin: -6px 0 0; color: #8a928d; font-size: 12px; }
+.req { color: #d92d20; }
+textarea { width: 100%; border: 1px solid #dce4df; border-radius: 10px; padding: 11px 13px; font: inherit; resize: vertical; outline: none; }
+textarea:focus, select:focus { border-color: #06c755; box-shadow: 0 0 0 3px #06c75520; outline: none; }
+.radio-field { display: grid; gap: 8px; }
+.field-label { font-size: 14px; font-weight: 650; }
+.radio-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.radio-option { display: flex; align-items: center; gap: 6px; padding: 9px 14px; border: 1px solid #dce4df; border-radius: 99px; background: #fff; font-weight: 500; cursor: pointer; }
+.radio-option input { width: auto; height: auto; margin: 0; accent-color: #06c755; }
+.radio-option:has(input:checked) { border-color: #06c755; background: #e9f8ee; }
+.payload-preview { overflow: auto; max-height: 360px; padding: 12px; border-radius: 10px; background: #f3f6f4; font-size: 12px; text-align: left; }
+@media (max-width: 480px) { main { padding: 12px; } .card { padding: 24px 18px; } }
